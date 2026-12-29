@@ -1,0 +1,21 @@
+namespace blood_yield_calculator.usd_format_tests
+
+test "rounds half up for positive amounts" {
+    assert blood_yield_calculator.usd_format.round_display_dollars(10_499.49) == 10_499
+    assert blood_yield_calculator.usd_format.round_display_dollars(10_499.50) == 10_500
+    assert blood_yield_calculator.usd_format.round_display_dollars(104_012.70) == 104_013
+    assert blood_yield_calculator.usd_format.round_display_dollars(73_919.88) == 73_920
+}
+
+test "formats whole dollars with grouping" {
+    assert blood_yield_calculator.usd_format.format_usd(10_000.0) == "$10,000"
+    assert blood_yield_calculator.usd_format.format_usd(999.4) == "$999"
+    assert blood_yield_calculator.usd_format.format_usd(999.5) == "$1,000"
+    assert blood_yield_calculator.usd_format.format_usd(104_012.70) == "$104,013"
+    assert blood_yield_calculator.usd_format.format_usd(73_919.88) == "$73,920"
+}
+
+test "formats zero and negative rounded values" {
+    assert blood_yield_calculator.usd_format.format_usd(0.0) == "$0"
+    assert blood_yield_calculator.usd_format.format_usd(-1234.56) == "-$1,235"
+}

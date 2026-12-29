@@ -18,10 +18,6 @@ struct State {
     rows: Vec<blood_yield_calculator.yield_calc.Row> = []
 }
 
-fn format_pt_br(x: f64) -> str {
-    std.text.fmt_f64_fixed(x, 2).replace(".", ",")
-}
-
 fn parse_decimal_pt(s: str) -> f64 fails { std.Malformed } {
     let t = s.trim()
     if t.is_empty() { fail Malformed { at: 0 } }
@@ -61,8 +57,8 @@ fn draw(s: State, mut v: ui.View<Msg>) {
     v.col("root", ui.Box { h: .Fill, gap: 16.0, style: root }) { mut v =>
         v.text("title", "Calculadora de juros compostos", title_st)
         v.col("form", ui.Box { gap: 10.0, style: card }) { mut v =>
-            v.text("lbl_ini", "Banca inicial", label_st)
-            ui.kit.field(mut v, "initial", "Ex.: 1000", s.initial, .Dark, |move c| .InitialChanged { change: move c })
+            v.text("lbl_ini", "Banca inicial (USD)", label_st)
+            ui.kit.field(mut v, "initial", "Ex.: $10,000", s.initial, .Dark, |move c| .InitialChanged { change: move c })
             v.text("lbl_rate", "Taxa de juros (%)", label_st)
             ui.kit.field(mut v, "rate", "Ex.: 2", s.rate, .Dark, |move c| .RateChanged { change: move c })
             v.text("lbl_iter", "Iterações", label_st)
@@ -72,8 +68,8 @@ fn draw(s: State, mut v: ui.View<Msg>) {
         }
         if s.has_result {
             v.col("summary", ui.Box { gap: 6.0, style: card }) { mut v =>
-                v.text("final", "Montante final: R$ ${format_pt_br(s.final_amount)}", result_st)
-                v.text("profit", "Lucro total: R$ ${format_pt_br(s.total_profit)}", result_st)
+                v.text("final", "Montante final: ${blood_yield_calculator.usd_format.format_usd(s.final_amount)}", result_st)
+                v.text("profit", "Lucro total: ${blood_yield_calculator.usd_format.format_usd(s.total_profit)}", result_st)
             }
             v.col("table_card", ui.Box { h: .Fill, gap: 8.0, style: card }) { mut v =>
                 v.text("tbl_title", "Evolução por iteração", label_st)
@@ -88,9 +84,9 @@ fn draw(s: State, mut v: ui.View<Msg>) {
                         let key = "r${row.iteration}"
                         v.row(key, ui.Box { gap: 8.0 }) { mut v =>
                             v.text("${key}_i", "${row.iteration}", muted)
-                            v.text("${key}_s", format_pt_br(row.start_amount), muted)
-                            v.text("${key}_j", format_pt_br(row.interest_earned), muted)
-                            v.text("${key}_f", format_pt_br(row.end_amount), muted)
+                            v.text("${key}_s", blood_yield_calculator.usd_format.format_usd(row.start_amount), muted)
+                            v.text("${key}_j", blood_yield_calculator.usd_format.format_usd(row.interest_earned), muted)
+                            v.text("${key}_f", blood_yield_calculator.usd_format.format_usd(row.end_amount), muted)
                         }
                     }
                 }

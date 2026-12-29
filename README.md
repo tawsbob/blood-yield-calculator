@@ -66,14 +66,16 @@ blood run
 2. **Taxa de juros (%)** — taxa por iteração (ex.: `2` = 2%).
 3. **Iterações** — número inteiro de períodos (≥ 0, máx. 10 000).
 
-Toque em **Calcular** para ver o montante final, o lucro total e a tabela iteração a iteração. Valores monetários são exibidos com duas casas decimais (vírgula como separador decimal).
+Toque em **Calcular** para ver o montante final, o lucro total e a tabela iteração a iteração. Valores monetários são tratados como **dólares americanos (USD)** e exibidos no formato `$10,000` / `$104,013` (arredondamento ao dólar mais próximo só na interface; o cálculo interno mantém precisão `f64`).
 
 ## Estrutura do projeto
 
 | Arquivo | Função |
 |---------|--------|
 | `yield_calc.blood` | Validação e simulação (sem UI) |
-| `yield_calc_tests.blood` | Testes unitários |
+| `usd_format.blood` | Formatação USD para exibição |
+| `yield_calc_tests.blood` | Testes unitários do cálculo |
+| `usd_format_tests.blood` | Testes da formatação USD |
 | `main.blood` | Interface Blood UI |
 | `package.blood` | Manifesto do pacote e dependências `ui` / `ui.app` |
 
