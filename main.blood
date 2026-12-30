@@ -1,0 +1,148 @@
+namespace blood_yield_calculator
+
+enum Msg {
+    InitialChanged { change: ui.FieldChange }
+    RateChanged { change: ui.FieldChange }
+    IterationsChanged { change: ui.FieldChange }
+    Calculate
+}
+
+struct State {
+    initial: ui.TextField = ui.TextField { value: "1000" }
+    rate: ui.TextField = ui.TextField { value: "2" }
+    iterations: ui.TextField = ui.TextField { value: "12" }
+    error: str = ""
+    has_result: bool = false
+    final_amount: f64 = 0.0
+    total_profit: f64 = 0.0
+    rows: Vec<blood_yield_calculator.yield_calc.Row> = []
+}
+
+fn parse_decimal_pt(s: str) -> f64 fails { std.Malformed } {
+    let t = s.trim()
+    if t.is_empty() { fail Malformed { at: 0 } }
+    std.num.parse_f64(t.replace(",", "."))?
+}
+
+fn parse_iterations(s: str) -> u64 fails { std.Malformed, std.Overflow } {
+    let t = s.trim()
+    if t.is_empty() { fail Malformed { at: 0 } }
+    if t.contains(",") || t.contains(".") { fail Malformed { at: 0 } }
+    std.num.parse_u64(t)?
+}
+
+fn input_error_pt(err: blood_yield_calculator.yield_calc.InputError) -> str {
+    match err {
+        .NegativeInitial => "A banca inicial não pode ser negativa."
+        .NegativeRate => "A taxa de juros não pode ser negativa."
+        .RateTooHigh => "A taxa de juros é muito alta (máx. ${blood_yield_calculator.yield_calc.MAX_RATE_PCT}%)."
+        .InitialTooLarge => "O valor inicial ultrapassa o limite permitido."
+        .IterationsTooHigh => "Muitas iterações (máx. ${blood_yield_calculator.yield_calc.MAX_ITERATIONS})."
+    }
+}
+
+fn draw(s: State, mut v: ui.View<Msg>) {
+    let t = ui.Theme.dark()
+    let root = v.style(ui.Style { bg: .Some(t.bg), pad: ui.Insets.all(24.0) })
+    let title_st = v.style(ui.Style { font: ui.Font.sized(20.0, ui.FACE_SEMIBOLD) })
+    let label_st = v.style(ui.Style { font: ui.Font.sized(13.0, ui.FACE_SEMIBOLD) })
+    let muted = v.style(ui.Style { color: .Some(t.muted), font: ui.Font.sized(12.0, ui.FACE_REGULAR) })
+    let err_st = v.style(ui.Style { color: .Some(ui.Color.srgb(255u8, 120u8, 120u8, 1.0)), font: ui.Font.sized(12.0, ui.FACE_REGULAR) })
+    let result_st = v.style(ui.Style { font: ui.Font.sized(14.0, ui.FACE_SEMIBOLD) })
+    let card = v.style(ui.Style {
+        radius: 10.0, corners: .Squircle, bg: .Some(t.surface)
+        border_w: 1.0, border: .Some(t.border), pad: ui.Insets.all(12.0)
+    })
+    let btn = ui.kit.ButtonStyle { kind: .Primary, size: .Md, radius: 8.0, fill: true }
+    v.col("root", ui.Box { h: .Fill, gap: 16.0, style: root }) { mut v =>
+        v.text("title", "Calculadora de juros compostos", title_st)
+        v.col("form", ui.Box { gap: 10.0, style: card }) { mut v =>
+            v.text("lbl_ini", "Banca inicial (USD)", label_st)
+            ui.kit.field(mut v, "initial", "Ex.: $10,000", s.initial, .Dark, |move c| .InitialChanged { change: move c })
+            v.text("lbl_rate", "Taxa de juros (%)", label_st)
+            ui.kit.field(mut v, "rate", "Ex.: 2", s.rate, .Dark, |move c| .RateChanged { change: move c })
+            v.text("lbl_iter", "Iterações", label_st)
+            ui.kit.field(mut v, "iterations", "Ex.: 12", s.iterations, .Dark, |move c| .IterationsChanged { change: move c })
+            ui.kit.button(mut v, "calc", "Calcular", btn, .Dark, .Calculate)
+            if !s.error.is_empty() { v.text("err", s.error, err_st) }
+        }
+        if s.has_result {
+            v.col("summary", ui.Box { gap: 6.0, style: card }) { mut v =>
+                v.text("final", "Montante final: ${blood_yield_calculator.usd_format.format_usd(s.final_amount)}", result_st)
+                v.text("profit", "Lucro total: ${blood_yield_calculator.usd_format.format_usd(s.total_profit)}", result_st)
+            }
+            v.col("table_card", ui.Box { h: .Fill, gap: 8.0, style: card }) { mut v =>
+                v.text("tbl_title", "Evolução por iteração", label_st)
+                v.row("hdr", ui.Box { gap: 8.0 }) { mut v =>
+                    v.text("h0", "#", muted)
+                    v.text("h1", "Início", muted)
+                    v.text("h2", "Juros", muted)
+                    v.text("h3", "Final", muted)
+                }
+                v.scroll("rows", ui.Box { h: .Fill, gap: 4.0 }) { mut v =>
+                    for row in s.rows {
+                        let key = "r${row.iteration}"
+                        v.row(key, ui.Box { gap: 8.0 }) { mut v =>
+                            v.text("${key}_i", "${row.iteration}", muted)
+                            v.text("${key}_s", blood_yield_calculator.usd_format.format_usd(row.start_amount), muted)
+                            v.text("${key}_j", blood_yield_calculator.usd_format.format_usd(row.interest_earned), muted)
+                            v.text("${key}_f", blood_yield_calculator.usd_format.format_usd(row.end_amount), muted)
+                        }
+                    }
+                }
+            }
+        } else {
+            v.text("hint", "Informe os valores e toque em Calcular.", muted)
+        }
+    }
+}
+
+fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    match msg {
+        .InitialChanged(change) => { let _ = s.initial.apply_change(change) }
+        .RateChanged(change) => { let _ = s.rate.apply_change(change) }
+        .IterationsChanged(change) => { let _ = s.iterations.apply_change(change) }
+        .Calculate => {
+            s.error = ""
+            s.has_result = false
+            let initial = parse_decimal_pt(s.initial.value) catch {
+                std.Malformed { .. } => {
+                    s.error = "Banca inicial inválida. Use um número ≥ 0."
+                    return move cmds
+                }
+            }
+            let rate = parse_decimal_pt(s.rate.value) catch {
+                std.Malformed { .. } => {
+                    s.error = "Taxa de juros inválida. Use um número ≥ 0."
+                    return move cmds
+                }
+            }
+            let iterations = parse_iterations(s.iterations.value) catch {
+                std.Malformed { .. } => {
+                    s.error = "Iterações inválidas. Informe um número inteiro ≥ 0."
+                    return move cmds
+                }
+                std.Overflow { .. } => {
+                    s.error = "Iterações fora do limite suportado."
+                    return move cmds
+                }
+            }
+            if blood_yield_calculator.yield_calc.validate(initial, rate, iterations) is .Some(err) {
+                s.error = input_error_pt(err)
+                return move cmds
+            }
+            let sim = blood_yield_calculator.yield_calc.simulate(initial, rate, iterations)
+            s.final_amount = sim.final_amount
+            s.total_profit = sim.total_profit
+            s.rows = sim.rows
+            s.has_result = true
+        }
+    }
+    move cmds
+}
+
+pub fn main() -> u8 {
+    provide { ui.WindowHost } {
+        ui.run("Juros compostos", 520.0, 640.0, State {}, draw, on)
+    }
+}

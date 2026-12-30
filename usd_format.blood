@@ -1,0 +1,41 @@
+/// USD display formatting (nearest whole dollar; calculations stay in `f64`).
+namespace blood_yield_calculator.usd_format
+
+/// Rounds to the nearest dollar for display (half away from zero).
+pub fn round_display_dollars(x: f64) -> i64 {
+    if x >= 0.0 { (x + 0.5).to_i64() } else { (x - 0.5).to_i64() }
+}
+
+fn magnitude_u64(dollars: i64) -> u64 {
+    if dollars < 0 { (-dollars).to_u64() } else { dollars.to_u64() }
+}
+
+fn push_grouped_u64(mut out: str, mag: u64) {
+    let raw = ""
+    std.text.push_u64(mut raw, mag)
+    let len = raw.len()
+    if len == 0 {
+        out.push("0")
+        return
+    }
+    let first = len % 3
+    if first == 0 { first = 3 }
+    out.push(raw[0..first])
+    let i = first
+    while i < len {
+        out.push(",")
+        out.push(raw[i..i + 3])
+        i += 3
+    }
+}
+
+/// Formats a monetary `f64` as US dollars with thousands separators, e.g. `$10,000` or `$104,013`.
+pub fn format_usd(x: f64) -> str {
+    let rounded = round_display_dollars(x)
+    let mag = magnitude_u64(rounded)
+    let body = ""
+    push_grouped_u64(mut body, mag)
+    let out = if rounded < 0 { "-$" } else { "$" }
+    out.push(body)
+    out
+}

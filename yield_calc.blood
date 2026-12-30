@@ -1,0 +1,62 @@
+/// Compound-interest simulation: amount_n = amount_{n-1} * (1 + rate/100).
+namespace blood_yield_calculator.yield_calc
+
+/// Upper bounds to keep desktop UI responsive and avoid nonsensical inputs.
+pub const MAX_ITERATIONS: u64 = 10_000
+pub const MAX_RATE_PCT: f64 = 1_000.0
+pub const MAX_INITIAL: f64 = 1.0e15
+
+@derive(Copy, Eq)
+pub enum InputError {
+    NegativeInitial
+    NegativeRate
+    RateTooHigh
+    InitialTooLarge
+    IterationsTooHigh
+}
+
+@derive(Copy)
+pub struct Row {
+    pub iteration: u64
+    pub start_amount: f64
+    pub interest_earned: f64
+    pub end_amount: f64
+}
+
+pub struct Simulation {
+    pub final_amount: f64
+    pub total_profit: f64
+    pub rows: Vec<Row>
+}
+
+pub fn validate(initial: f64, rate_pct: f64, iterations: u64) -> Option<InputError> {
+    if initial < 0.0 { return .Some(.NegativeInitial) }
+    if initial > MAX_INITIAL { return .Some(.InitialTooLarge) }
+    if rate_pct < 0.0 { return .Some(.NegativeRate) }
+    if rate_pct > MAX_RATE_PCT { return .Some(.RateTooHigh) }
+    if iterations > MAX_ITERATIONS { return .Some(.IterationsTooHigh) }
+    .None
+}
+
+pub fn simulate(initial: f64, rate_pct: f64, iterations: u64) -> Simulation {
+    let factor = 1.0 + rate_pct / 100.0
+    let amount = initial
+    let rows = Vec.with_capacity(iterations)
+    for i in 1..=iterations {
+        let start = amount
+        let end = start * factor
+        let interest = end - start
+        rows.push(Row {
+            iteration: i
+            start_amount: start
+            interest_earned: interest
+            end_amount: end
+        })
+        amount = end
+    }
+    Simulation {
+        final_amount: amount
+        total_profit: amount - initial
+        rows
+    }
+}

@@ -1,0 +1,53 @@
+namespace blood_yield_calculator.yield_calc_tests
+
+test "zero iterations leaves principal unchanged" {
+    let r = blood_yield_calculator.yield_calc.simulate(1000.0, 2.0, 0)
+    assert r.final_amount == 1000.0
+    assert r.total_profit == 0.0
+    assert r.rows.len() == 0
+}
+
+test "single iteration at two percent" {
+    let r = blood_yield_calculator.yield_calc.simulate(1000.0, 2.0, 1)
+    assert r.rows.len() == 1
+    if r.rows.get_view(0) is .Some(row) {
+        assert row.iteration == 1
+        assert row.start_amount == 1000.0
+        assert row.interest_earned == 20.0
+        assert row.end_amount == 1020.0
+    } else { assert false }
+    assert r.final_amount == 1020.0
+    assert r.total_profit == 20.0
+}
+
+test "three iterations compound sequentially" {
+    let r = blood_yield_calculator.yield_calc.simulate(1000.0, 2.0, 3)
+    assert r.rows.len() == 3
+    assert r.total_profit == r.final_amount - 1000.0
+    if r.rows.get_view(0) is .Some(a) { assert a.end_amount == 1020.0 } else { assert false }
+    if r.rows.get_view(1) is .Some(b) {
+        assert b.start_amount == 1020.0
+        assert b.end_amount == 1040.4
+    } else { assert false }
+    if r.rows.get_view(2) is .Some(c) {
+        assert c.start_amount == 1040.4
+        assert c.end_amount == r.final_amount
+    } else { assert false }
+}
+
+test "validation rejects negative inputs" {
+    assert blood_yield_calculator.yield_calc.validate(-1.0, 2.0, 5) is .Some(.NegativeInitial)
+    assert blood_yield_calculator.yield_calc.validate(10.0, -0.01, 5) is .Some(.NegativeRate)
+}
+
+test "validation enforces max bounds" {
+    assert blood_yield_calculator.yield_calc.validate(
+        blood_yield_calculator.yield_calc.MAX_INITIAL + 1.0, 1.0, 1,
+    ) is .Some(.InitialTooLarge)
+    assert blood_yield_calculator.yield_calc.validate(
+        1.0, blood_yield_calculator.yield_calc.MAX_RATE_PCT + 1.0, 1,
+    ) is .Some(.RateTooHigh)
+    assert blood_yield_calculator.yield_calc.validate(
+        1.0, 1.0, blood_yield_calculator.yield_calc.MAX_ITERATIONS + 1,
+    ) is .Some(.IterationsTooHigh)
+}
